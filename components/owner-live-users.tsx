@@ -88,7 +88,7 @@ export function OwnerLiveUsers() {
 
   return <section className="owner-live-monitor">
     <header className="owner-live-heading">
-      <div><span><Activity size={14}/> OWNER ONLY / LIVE PRESENCE</span><h2><Users size={21}/> LIVE USER MONITOR</h2><p>Nama, status online, dan kategori perangkat/browser. Tidak mengambil email, model HP pasti, atau data login.</p></div>
+      <div><span><Activity size={14}/> OWNER ONLY / LIVE PRESENCE</span><h2><Users size={21}/> LIVE USER MONITOR</h2><p>Nama, status online, serta model perangkat jika browser mengungkapkannya; selain itu kategori perangkat/browser. Tidak mengambil email atau data login.</p></div>
       <div className="owner-live-count"><strong>{onlineCount}</strong><small>ONLINE NOW</small></div>
     </header>
     {loading ? <div className="owner-live-empty"><RefreshCw size={17}/> CONNECTING TO LIVE PRESENCE...</div>
@@ -99,6 +99,6 @@ export function OwnerLiveUsers() {
         <span className={user.online ? "owner-live-status online" : "owner-live-status"}>{user.online ? "ONLINE" : "OFFLINE"}</span>
       </div>)}</div>
       : <div className="owner-live-empty">Belum ada aktivitas akun yang tercatat. Pengguna login akan muncul di sini.</div>}
-    <footer>Realtime via Supabase · status offline setelah koneksi hilang lebih dari 90 detik · info perangkat berasal dari browser pengguna</footer>
+    <footer>Realtime via Supabase · status offline setelah koneksi hilang lebih dari 90 detik · model perangkat hanya ditampilkan jika browser menyediakannya</footer>
   </section>;
 }
