@@ -2,6 +2,31 @@
 import { useEffect } from "react";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 
+function getDeviceLabel() {
+  const ua = navigator.userAgent;
+  const device = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))
+    ? "Tablet"
+    : /iPhone|iPod/i.test(ua)
+      ? "iPhone"
+      : /Android/i.test(ua)
+        ? "Android phone"
+        : /Windows/i.test(ua)
+          ? "Windows PC"
+          : /Macintosh|Mac OS/i.test(ua)
+            ? "Mac"
+            : /Linux/i.test(ua)
+              ? "Linux PC"
+              : "Other device";
+  const browser = /Edg\//i.test(ua) ? "Edge"
+    : /SamsungBrowser/i.test(ua) ? "Samsung Internet"
+      : /OPR\//i.test(ua) ? "Opera"
+        : /Firefox\//i.test(ua) ? "Firefox"
+          : /Chrome\//i.test(ua) ? "Chrome"
+            : /Safari\//i.test(ua) ? "Safari"
+              : "Browser";
+  return `${device} · ${browser}`;
+}
+
 export function UserPresenceTracker() {
   useEffect(() => {
     const sb = getBrowserSupabase();
@@ -9,6 +34,7 @@ export function UserPresenceTracker() {
     let disposed = false;
     let userId: string | null = null;
     let timer: ReturnType<typeof setInterval> | null = null;
+    const deviceLabel = getDeviceLabel();
 
     const publish = async (online: boolean) => {
       if (!userId || disposed) return;
@@ -16,6 +42,7 @@ export function UserPresenceTracker() {
         user_id: userId,
         is_online: online,
         last_seen: new Date().toISOString(),
+        device_label: deviceLabel,
       }, { onConflict: "user_id" });
       if (result.error && process.env.NODE_ENV !== "production") {
         console.warn("Presence update unavailable:", result.error.message);
