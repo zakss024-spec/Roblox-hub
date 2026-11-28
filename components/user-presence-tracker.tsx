@@ -2,9 +2,13 @@
 import { useEffect } from "react";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 
-function getDeviceLabel() {
-  const ua = navigator.userAgent;
-  const device = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))
+type UserAgentDataLike = {
+  model?: string;
+  getHighEntropyValues?: (hints: string[]) => Promise<{ model?: string }>;
+};
+
+function getDeviceCategory(ua: string) {
+  return /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))
     ? "Tablet"
     : /iPhone|iPod/i.test(ua)
       ? "iPhone"
@@ -17,14 +21,54 @@ function getDeviceLabel() {
             : /Linux/i.test(ua)
               ? "Linux PC"
               : "Other device";
-  const browser = /Edg\//i.test(ua) ? "Edge"
+}
+
+function getBrowserName(ua: string) {
+  return /Edg\//i.test(ua) ? "Edge"
     : /SamsungBrowser/i.test(ua) ? "Samsung Internet"
       : /OPR\//i.test(ua) ? "Opera"
         : /Firefox\//i.test(ua) ? "Firefox"
           : /Chrome\//i.test(ua) ? "Chrome"
             : /Safari\//i.test(ua) ? "Safari"
               : "Browser";
-  return `${device} · ${browser}`;
+}
+
+function cleanModel(value?: string) {
+  const model = value?.trim().replace(/\s+Build\/.*$/i, "").replace(/[()]/g, "");
+  if (!model || /^(unknown|android|mobile|tablet|phone|arm|x86|wv)$/i.test(model)) return "";
+  return model.slice(0, 70);
+}
+
+function modelFromUserAgent(ua: string) {
+  if (!/Android/i.test(ua)) return "";
+  const match = ua.match(/Android\s[^;]+;\s*([^;)]+)/i);
+  return cleanModel(match?.[1]?.replace(/\s+Build\/.*$/i, ""));
+}
+
+async function getDeviceLabel() {
+  const ua = navigator.userAgent;
+  const device = getDeviceCategory(ua);
+  const browser = getBrowserName(ua);
+  let model = "";
+
+  // Chromium-based browsers may provide a model through User-Agent Client Hints.
+  try {
+    const uaData = (navigator as Navigator & { userAgentData?: UserAgentDataLike }).userAgentData;
+    model = cleanModel(uaData?.model);
+    if (!model && uaData?.getHighEntropyValues) {
+      const hints = await uaData.getHighEntropyValues(["model"]);
+      model = cleanModel(hints.model);
+    }
+  } catch {
+    // Client hints can be unavailable or blocked by browser privacy settings.
+  }
+
+  // Fallback for Android browsers that still include the model in their UA string.
+  if (!model) model = modelFromUserAgent(ua);
+
+  return model
+    ? `${device} · ${model} · ${browser}`
+    : `${device} · ${browser}`;
 }
 
 export function UserPresenceTracker() {
@@ -34,7 +78,7 @@ export function UserPresenceTracker() {
     let disposed = false;
     let userId: string | null = null;
     let timer: ReturnType<typeof setInterval> | null = null;
-    const deviceLabel = getDeviceLabel();
+    let deviceLabel = "Unknown device";
 
     const publish = async (online: boolean) => {
       if (!userId || disposed) return;
@@ -50,6 +94,7 @@ export function UserPresenceTracker() {
     };
 
     const start = async () => {
+      deviceLabel = await getDeviceLabel();
       const { data } = await sb.auth.getUser();
       if (disposed) return;
       userId = data.user?.id ?? null;
